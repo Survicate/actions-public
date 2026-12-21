@@ -1,0 +1,34 @@
+# Purpose: a repo that calls a Survicate/actions or Survicate/actions-public reusable workflow must pin it to a full commit SHA.
+# `$/` in the shared workflow resolves to the commit the caller pins, so a SHA pin fixes the
+# workflow, the action and the image file together. A tag or branch pin lets them change silently.
+#
+# The gap: Semgrep's built-in rule github-actions-mutable-action-tag does not see this case.
+# It matches only a `uses:` inside a `steps:` list (`pattern-inside: "{steps: ...}"`).
+# A reusable workflow is called with `uses:` at job level, outside `steps:`, so any ref passes.
+# Built-in rule source (pinned commit):
+# https://github.com/semgrep/semgrep-rules/blob/fc7be6abbf0e3a88df72e22071484ec1c3648360/yaml/github-actions/security/github-actions-mutable-action-tag.yaml
+#
+# This rule reads the YAML structurally, so quoted keys, `uses :` and folded values are covered too.
+# It covers Survicate/actions and Survicate/actions-public, in any letter case, at job level and in steps of files under
+# .github/workflows/. It runs through `--config /rules` in semgrep/action.yml.
+rules:
+  - id: survicate-actions-not-pinned-to-sha
+    languages:
+      - yaml
+    severity: ERROR
+    message: >-
+      A Survicate/actions repository is referenced by a tag or branch. Pin it to a full 40-character commit SHA and keep the release in a trailing comment, for example `@<sha> # 1.15.0`.
+    paths:
+      include:
+        - .github/workflows/
+    patterns:
+      - pattern: |
+          uses: "$ACTION"
+      - metavariable-regex:
+          metavariable: $ACTION
+          regex: '(?i)^\s*survicate/actions(-public)?/'
+      - metavariable-pattern:
+          metavariable: $ACTION
+          language: generic
+          patterns:
+            - pattern-not-regex: '@[0-9a-f]{40}(\s|$)'

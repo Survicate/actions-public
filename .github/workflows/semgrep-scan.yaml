@@ -1,0 +1,20 @@
+name: Semgrep CE scan
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+  workflow_dispatch:
+  push:
+    branches:
+      - development
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    uses: ./.github/workflows/semgrep.yaml

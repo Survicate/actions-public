@@ -1,0 +1,56 @@
+name: Semgrep Image Update (scheduled)
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+jobs:
+  update-semgrep-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Pin the latest Semgrep image
+        id: pin
+        run: |
+          set -euo pipefail
+          tags_url='https://hub.docker.com/v2/repositories/semgrep/semgrep/tags'
+          digest=$(curl -fsS "$tags_url/latest" | jq -r .digest)
+          version=$(curl -fsS "$tags_url?page_size=50&ordering=last_updated" \
+            | jq -r --arg d "$digest" '.results[] | select(.digest == $d and (.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))) | .name' \
+            | head -n1)
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ || -z "$version" ]]; then
+            echo "Could not resolve the latest Semgrep image (digest: '$digest', version: '$version')" >&2
+            exit 1
+          fi
+          echo "semgrep/semgrep:${version}@${digest}" > semgrep/semgrep-image
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.pin.outputs.version }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Semgrep image is already up to date"
+            exit 0
+          fi
+          branch=scheduled/semgrep-image
+          title="Update Semgrep image to $VERSION"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b "$branch"
+          git commit -am "$title"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base development --head "$branch" --title "$title" \
+              --body "Pins the Semgrep CE scan to the image \`latest\` points to on Docker Hub."
+          else
+            gh pr edit "$branch" --title "$title"
+          fi
