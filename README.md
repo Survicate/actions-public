@@ -37,11 +37,10 @@ To silence a finding, prefer a fix. Otherwise put `nosemgrep: <rule-id>` and a r
 
 # Releasing
 
-Create a release after each merge that callers should get. That covers an image bump and a change to a workflow or rule.
+A merge into `development` that changes `semgrep/` or the shared workflow creates a release by itself. That covers an image bump and a change to a workflow or rule.
 
-- Create the release from `development` with the next tag, for example `1.0.0`.
-- Use your own account, in the GitHub UI or with `gh release create`. A release that a workflow creates with `GITHUB_TOKEN` does not run the tag workflow.
-- The release runs [update-major-version-tag](.github/workflows/update-major-version-tag.yml), which moves the major version tag, for example `v1`.
+- [semgrep-release](.github/workflows/semgrep-release.yaml) adds one to the minor part of the latest `X.Y.Z` tag, for example `1.0.0` to `1.1.0`. If no tag exists, it creates `1.0.0`.
+- The same workflow moves the major version tag, for example `v1`. A release that a workflow creates with `GITHUB_TOKEN` does not run [update-major-version-tag](.github/workflows/update-major-version-tag.yml).
 - Dependabot in each caller then proposes the new commit SHA after its cooldown.
 
-After a pull request that changes `semgrep/` or the shared workflow merges into `development`, [semgrep-release-reminder](.github/workflows/semgrep-release-reminder.yaml) comments on it. The comment mentions the person who merged and suggests the next tag.
+For a change outside `semgrep/`, create the release by hand. Use the next tag, your own account, and the GitHub UI or `gh release create`. A release made by hand runs `update-major-version-tag`.

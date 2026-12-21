@@ -49,10 +49,8 @@ jobs:
           git commit -am "$title"
           git push --force origin "$branch"
           if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
-            gh pr create --draft --base development --head "$branch" --title "$title" \
+            gh pr create --base development --head "$branch" --title "$title" \
               --body "Pins the Semgrep CE scan to the image \`latest\` points to on Docker Hub."
-            gh pr edit "$branch" --add-reviewer Survicate/devops \
-              || gh pr comment "$branch" --body "@Survicate/devops Mark this draft ready for review to run the checks and request a code owner review."
           else
             gh pr edit "$branch" --title "$title"
           fi

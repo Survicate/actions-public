@@ -1,0 +1,51 @@
+name: Semgrep release
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - semgrep/**
+      - .github/workflows/semgrep.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: semgrep-release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/development'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: development
+          fetch-depth: 0
+
+      - name: Create the release and move the major tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          latest=$(git tag --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)
+          next=
+          if [ -z "$latest" ]; then
+            next=1.0.0
+          elif ! git diff --quiet "$latest" HEAD -- semgrep .github/workflows/semgrep.yaml; then
+            IFS=. read -r major minor _ <<< "$latest"
+            next="$major.$((minor + 1)).0"
+          fi
+          if [ -n "$next" ]; then
+            gh release create "$next" --target "$(git rev-parse HEAD)" --title "$next" --generate-notes
+            git fetch --tags --force
+            latest=$next
+          fi
+          major=${latest%%.*}
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -fa "v$major" -m 'Update major version tag' "${latest}^{commit}"
+          git push origin "v$major" --force
