@@ -1,0 +1,21 @@
+name: Semgrep CE scan
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    if: github.event.pull_request.draft == false || github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # `$/` is this repository at the same commit the caller pins with `@<sha>`.
+      # One caller pin therefore fixes the workflow, the action and the image file together.
+      # Semgrep flags the line as a mutable tag because it sees no `@<sha>` here.
+      # That is a false positive only while every caller pins a commit SHA.
+      # The rule in semgrep/rules/pinned-survicate-actions.yaml checks that in every caller.
+      - uses: $/semgrep # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag - $/ resolves to the commit the caller pins

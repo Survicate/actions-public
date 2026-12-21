@@ -1,0 +1,41 @@
+name: Semgrep release reminder
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - development
+    paths:
+      - semgrep/**
+      - .github/workflows/semgrep.yaml
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  remind:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ask the person who merged to cut a release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
+        run: |
+          set -euo pipefail
+          last=$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+          IFS=. read -r major minor _ <<< "$last"
+          next="$major.$((minor + 1)).0"
+          body="@$MERGED_BY this PR changed what callers run. Cut a release so Dependabot can move them to it.
+
+          Next tag: \`$next\`
+
+          - Open https://github.com/$GITHUB_REPOSITORY/releases/new?tag=$next&target=development
+          - or run \`gh release create $next --target development --generate-notes\`
+
+          Create the release with your own account. A release that a workflow creates does not run update-major-version-tag."
+          gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$body"

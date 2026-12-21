@@ -1,0 +1,24 @@
+# Purpose: a caller of the shared semgrep.yaml must run on `ready_for_review`.
+# The shared workflow skips draft pull requests, and a skipped required check counts as passing.
+# Without `ready_for_review` in `types`, a PR opened as a draft keeps the skipped check
+# and merges unscanned after "Ready for review". Without `types`, GitHub runs only `opened`,
+# `synchronize` and `reopened`, so a bare `pull_request:` has the same problem.
+#
+# The text between the `on:` key and the `uses:` line must not contain `ready_for_review`.
+# This is a regex on the whole file because the condition spans two parts of the workflow.
+#
+# Known limits, accepted: it expects `on:` before `jobs:` and a plain `uses:` key. A quoted or spaced
+# key, a folded value, or `on:` after `jobs:` is missed. A comment that names `pull_request` or
+# `ready_for_review` can flip the result. A structural rule missed the common forms, a block-list
+# `types` and a bare `pull_request:`, so the regex stays.
+rules:
+  - id: semgrep-caller-missing-ready-for-review
+    languages:
+      - regex
+    severity: ERROR
+    message: >-
+      This workflow runs on pull_request and calls the shared Semgrep workflow, but `ready_for_review` is not in its `types`. A draft PR would keep a skipped check and merge unscanned. Add `ready_for_review` to `types`.
+    paths:
+      include:
+        - .github/workflows/
+    pattern-regex: '(?ms)^["'']?on["'']?\s*:(?=(?:(?!^jobs\s*:).)*?\bpull_request\b)(?:(?!ready_for_review).)*?^[ \t]*uses:\s*["'']?(?i:survicate/actions(?:-public)?)/\.github/workflows/semgrep\.yaml@'

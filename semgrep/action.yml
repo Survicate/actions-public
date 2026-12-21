@@ -1,0 +1,8 @@
+name: Semgrep scan
+description: Scans the whole repository with Semgrep CE and fails on findings.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: docker run --rm -v "$PWD:/src" -v "$GITHUB_ACTION_PATH/rules:/rules:ro" -w /src "$(cat "$GITHUB_ACTION_PATH/semgrep-image")" semgrep scan --config auto --config /rules --error
